@@ -1,108 +1,53 @@
-import java.util.HashMap;
-import java.util.Map;
+import java.util.LinkedList;
+import java.util.Queue;
 
-/*
- * Use Case 4
- * Room Search & Availability Check
- * Demonstrates read-only access to inventory
- */
+// Model class representing a Guest's intent to book
+class Reservation {
+    private String guestName;
+    private String roomType;
 
-// Room Domain Model
-class Room {
-    private String type;
-    private double price;
-    private String amenities;
-
-    public Room(String type, double price, String amenities) {
-        this.type = type;
-        this.price = price;
-        this.amenities = amenities;
+    public Reservation(String guestName, String roomType) {
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 
-    public String getType() {
-        return type;
-    }
-
-    public double getPrice() {
-        return price;
-    }
-
-    public String getAmenities() {
-        return amenities;
+    @Override
+    public String toString() {
+        return "Reservation{Guest: '" + guestName + "', Room: '" + roomType + "'}";
     }
 }
 
-// Inventory Class (State Holder)
-class RoomInventory {
-
-    private HashMap<String, Integer> inventory;
-
-    public RoomInventory() {
-        inventory = new HashMap<>();
-    }
-
-    public void addRoomType(String roomType, int count) {
-        inventory.put(roomType, count);
-    }
-
-    // Read-only availability access
-    public int getAvailability(String roomType) {
-        return inventory.getOrDefault(roomType, 0);
-    }
-
-    public Map<String, Integer> getAllAvailability() {
-        return inventory;
-    }
-}
-
-// Search Service (Read-only logic)
-class SearchService {
-
-    public void searchAvailableRooms(RoomInventory inventory, Map<String, Room> roomCatalog) {
-
-        System.out.println("Available Rooms:\n");
-
-        for (String type : roomCatalog.keySet()) {
-
-            int available = inventory.getAvailability(type);
-
-            // Defensive check to filter unavailable rooms
-            if (available > 0) {
-
-                Room room = roomCatalog.get(type);
-
-                System.out.println("Room Type: " + room.getType());
-                System.out.println("Price: $" + room.getPrice());
-                System.out.println("Amenities: " + room.getAmenities());
-                System.out.println("Available Rooms: " + available);
-                System.out.println("-----------------------------");
-            }
-        }
-    }
-}
-
-// Main Setup Class
 public class BookMyStayApp {
-
     public static void main(String[] args) {
+        // Initialize the Booking Request Queue using FIFO principle
+        Queue<Reservation> bookingQueue = new LinkedList<>();
 
-        // Step 1: Initialize inventory
-        RoomInventory inventory = new RoomInventory();
+        System.out.println("--- Book My Stay: Phase 5 (Request Intake) ---");
 
-        inventory.addRoomType("Standard", 5);
-        inventory.addRoomType("Deluxe", 3);
-        inventory.addRoomType("Suite", 0); // unavailable
+        // 1. Accepting Booking Requests (Simulating peak demand)
+        System.out.println("Receiving incoming booking requests...");
 
-        // Step 2: Create room catalog (domain objects)
-        HashMap<String, Room> roomCatalog = new HashMap<>();
+        bookingQueue.add(new Reservation("Alice", "Deluxe"));
+        bookingQueue.add(new Reservation("Bob", "Standard"));
+        bookingQueue.add(new Reservation("Charlie", "Suite"));
+        bookingQueue.add(new Reservation("Diana", "Deluxe"));
 
-        roomCatalog.put("Standard", new Room("Standard", 100.0, "WiFi, TV"));
-        roomCatalog.put("Deluxe", new Room("Deluxe", 180.0, "WiFi, TV, Mini Bar"));
-        roomCatalog.put("Suite", new Room("Suite", 300.0, "WiFi, TV, Mini Bar, Living Area"));
+        // 2. Displaying the Queue State
+        // Note: No inventory is changed yet, we are just ordering the requests.
+        System.out.println("\nCurrent Queue Size: " + bookingQueue.size());
+        System.out.println("Requests waiting for processing (in arrival order):");
 
-        // Step 3: Guest performs search
-        SearchService searchService = new SearchService();
+        for (Reservation res : bookingQueue) {
+            System.out.println(" >> " + res);
+        }
 
-        searchService.searchAvailableRooms(inventory, roomCatalog);
+        // 3. Preparing for Allocation (FIFO Demo)
+        System.out.println("\n--- Processing Preview ---");
+        if (!bookingQueue.isEmpty()) {
+            System.out.println("Next request to be processed: " + bookingQueue.peek());
+            System.out.println("Fairness Check: Alice was first to arrive, so Alice is head of queue.");
+        }
+
+        System.out.println("\nStatus: Requests stored successfully. System ready for Use Case 6 (Allocation).");
     }
 }
