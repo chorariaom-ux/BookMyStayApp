@@ -1,65 +1,56 @@
 import java.util.*;
 
-// Custom Exception for domain-specific errors
-class BookingException extends Exception {
-    public BookingException(String message) {
-        super(message);
-    }
-}
-
-public class UseCase9ErrorHandlingValidation {
+public class BookMyStayApp{
+    // Shared system state
     private static Map<String, Integer> inventory = new HashMap<>();
+    private static Map<String, String> activeBookings = new HashMap<>(); // Guest -> RoomID
+    private static Stack<String> releasedRoomIDs = new Stack<>(); // LIFO Rollback
 
     public static void main(String[] args) {
-        // Initialize Inventory
-        inventory.put("Deluxe", 1);
-        inventory.put("Standard", 2);
+        // 1. Initial State (Setup from previous use cases)
+        inventory.put("Deluxe", 0); // All booked
+        activeBookings.put("Alice", "DELUXE-101");
+        activeBookings.put("Charlie", "DELUXE-102");
 
-        System.out.println("--- Book My Stay: Use Case 9 (Error Handling & Validation) ---");
-        System.out.println("Current Inventory: " + inventory + "\n");
+        System.out.println("--- Book My Stay: Use Case 10 (Cancellation & Rollback) ---");
+        System.out.println("Initial Inventory: " + inventory);
+        System.out.println("Active Bookings: " + activeBookings);
+        System.out.println("--------------------------------------------------");
 
-        // Test Cases: Mix of valid and invalid requests
-        processRequest("Alice", "Deluxe");   // Valid
-        processRequest("Bob", "Penthouse");  // Invalid: Non-existent room type
-        processRequest("Charlie", "Deluxe"); // Invalid: Out of stock (Fail-Fast)
-        processRequest("", "Standard");      // Invalid: Missing guest name
+        // 2. Perform Cancellations
+        cancelBooking("Alice", "Deluxe");   // Valid cancellation
+        cancelBooking("Eve", "Standard");    // Invalid: No such guest
+        cancelBooking("Alice", "Deluxe");   // Invalid: Already cancelled
 
-        System.out.println("\nFinal Inventory State: " + inventory);
-        System.out.println("System Status: Stable and running.");
+        // 3. Final State Report
+        System.out.println("\n--- Final System State ---");
+        System.out.println("Updated Inventory: " + inventory);
+        System.out.println("Remaining Bookings: " + activeBookings);
+        System.out.println("Rooms available in Rollback Stack: " + releasedRoomIDs);
     }
 
     /**
-     * Core processing method with Guard Clauses and Validation
+     * Handles the reversal of booking state
      */
-    public static void processRequest(String guestName, String roomType) {
-        try {
-            System.out.println("Attempting booking for: " + (guestName.isEmpty() ? "Unknown" : guestName) + "...");
+    public static void cancelBooking(String guestName, String roomType) {
+        System.out.println("Attempting cancellation for: " + guestName + "...");
 
-            // 1. Validate Input (Guard Clause)
-            if (guestName == null || guestName.trim().isEmpty()) {
-                throw new BookingException("Validation Failed: Guest name cannot be empty.");
-            }
-
-            // 2. Validate Room Type Existence
-            if (!inventory.containsKey(roomType)) {
-                throw new BookingException("Validation Failed: Room type '" + roomType + "' does not exist.");
-            }
-
-            // 3. Validate Inventory Availability (Guarding State)
-            if (inventory.get(roomType) <= 0) {
-                throw new BookingException("Availability Failed: No " + roomType + " rooms left in stock.");
-            }
-
-            // 4. Update State only if all validations pass
-            inventory.put(roomType, inventory.get(roomType) - 1);
-            System.out.println("SUCCESS: Room allocated to " + guestName + ".");
-
-        } catch (BookingException e) {
-            // 5. Graceful Failure Handling
-            System.err.println("ERROR: " + e.getMessage());
-        } catch (Exception e) {
-            System.err.println("CRITICAL ERROR: An unexpected system failure occurred.");
+        // Step 1: Validation
+        if (!activeBookings.containsKey(guestName)) {
+            System.err.println("ERROR: No active booking found for " + guestName);
+            return;
         }
+
+        // Step 2: Record Room ID for Rollback (Stack)
+        String roomID = activeBookings.remove(guestName);
+        releasedRoomIDs.push(roomID);
+
+        // Step 3: Inventory Restoration
+        inventory.put(roomType, inventory.getOrDefault(roomType, 0) + 1);
+
+        // Step 4: Consistency check output
+        System.out.println("SUCCESS: " + guestName + " cancelled " + roomID + ".");
+        System.out.println("Inventory for " + roomType + " incremented to " + inventory.get(roomType));
         System.out.println("--------------------------------------------------");
     }
 }
