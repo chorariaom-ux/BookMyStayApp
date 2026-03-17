@@ -1,68 +1,66 @@
 import java.util.*;
 
-// Model class for Add-On Services
-class Service {
-    String name;
-    double price;
+// Model representing a finalized booking record
+class BookingRecord {
+    String guestName;
+    String roomID;
+    String roomType;
+    double totalCost;
 
-    public Service(String name, double price) {
-        this.name = name;
-        this.price = price;
+    public BookingRecord(String guestName, String roomID, String roomType, double totalCost) {
+        this.guestName = guestName;
+        this.roomID = roomID;
+        this.roomType = roomType;
+        this.totalCost = totalCost;
     }
 
     @Override
     public String toString() {
-        return name + " ($" + price + ")";
+        return String.format("| %-10s | %-12s | %-10s | $%7.2f |",
+                guestName, roomID, roomType, totalCost);
     }
 }
 
-public class BookMyStayApp {
+public class BookMyStayApp{
     public static void main(String[] args) {
-        // 1. Data Structures
-        // Maps a Reservation ID to a List of selected services
-        Map<String, List<Service>> addonManager = new HashMap<>();
+        // 1. Data Structure: The History Log (Chronological List)
+        List<BookingRecord> bookingHistory = new ArrayList<>();
 
-        // 2. Define Available Services
-        Service wifi = new Service("High-Speed WiFi", 15.0);
-        Service breakfast = new Service("Buffet Breakfast", 25.0);
-        Service spa = new Service("Spa Treatment", 50.0);
-        Service lateCheckout = new Service("Late Check-out", 20.0);
+        System.out.println("--- Book My Stay: Use Case 8 (Booking History & Reporting) ---");
 
-        System.out.println("--- Book My Stay: Use Case 7 (Add-On Services) ---");
+        // 2. Simulating the movement of confirmed data into history
+        // In a real app, these come from Use Case 6 and 7 after confirmation
+        bookingHistory.add(new BookingRecord("Alice", "DELUXE-101", "Deluxe", 190.00));
+        bookingHistory.add(new BookingRecord("Bob", "STANDARD-102", "Standard", 110.00));
+        bookingHistory.add(new BookingRecord("Charlie", "DELUXE-103", "Deluxe", 150.00));
 
-        // 3. Simulating Guest Selections for Confirmed Reservations
-        // Guest: Alice (Room: DELUXE-101)
-        String aliceResId = "DELUXE-101";
-        addonManager.put(aliceResId, new ArrayList<>());
-        addonManager.get(aliceResId).add(wifi);
-        addonManager.get(aliceResId).add(breakfast);
+        // 3. Generating the Administrative Report
+        generateReport(bookingHistory);
 
-        // Guest: Bob (Room: STANDARD-102)
-        String bobResId = "STANDARD-102";
-        addonManager.put(bobResId, new ArrayList<>());
-        addonManager.get(bobResId).add(breakfast);
-        addonManager.get(bobResId).add(lateCheckout);
-        addonManager.get(bobResId).add(spa);
-
-        // 4. Processing and Cost Aggregation
-        displayAddonReport("Alice", aliceResId, addonManager.get(aliceResId));
-        displayAddonReport("Bob", bobResId, addonManager.get(bobResId));
-
-        System.out.println("\nStatus: Add-ons processed without affecting core room inventory.");
+        System.out.println("\nStatus: Audit trail maintained. System ready for long-term persistence logic.");
     }
 
-    private static void displayAddonReport(String guest, String resId, List<Service> services) {
-        System.out.println("\nAdd-on Report for " + guest + " (ID: " + resId + "):");
-        double totalExtra = 0;
+    private static void generateReport(List<BookingRecord> history) {
+        System.out.println("\n================= ADMINISTRATIVE BOOKING REPORT =================");
+        System.out.println("| Guest Name | Room ID      | Room Type  | Total Cost |");
+        System.out.println("---------------------------------------------------------------");
 
-        if (services == null || services.isEmpty()) {
-            System.out.println(" - No additional services selected.");
-        } else {
-            for (Service s : services) {
-                System.out.println(" + " + s);
-                totalExtra += s.price;
-            }
+        double revenue = 0;
+        int deluxeCount = 0;
+        int standardCount = 0;
+
+        for (BookingRecord record : history) {
+            System.out.println(record);
+            revenue += record.totalCost;
+
+            if (record.roomType.equalsIgnoreCase("Deluxe")) deluxeCount++;
+            else if (record.roomType.equalsIgnoreCase("Standard")) standardCount++;
         }
-        System.out.println("Total Additional Charges: $" + totalExtra);
+
+        System.out.println("---------------------------------------------------------------");
+        System.out.println("Total Bookings: " + history.size());
+        System.out.println("Room Breakdown: Deluxe (" + deluxeCount + "), Standard (" + standardCount + ")");
+        System.out.printf("Total Revenue Generated: $%.2f\n", revenue);
+        System.out.println("===============================================================");
     }
 }
