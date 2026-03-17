@@ -1,56 +1,88 @@
 import java.util.*;
 
-public class BookMyStayApp{
-    // Shared system state
-    private static Map<String, Integer> inventory = new HashMap<>();
-    private static Map<String, String> activeBookings = new HashMap<>(); // Guest -> RoomID
-    private static Stack<String> releasedRoomIDs = new Stack<>(); // LIFO Rollback
+// Model class for a Thread-based Guest
+class GuestTask implements Runnable {
+    private String name;
+    private BookingSystem system;
+    private String requestedType;
 
-    public static void main(String[] args) {
-        // 1. Initial State (Setup from previous use cases)
-        inventory.put("Deluxe", 0); // All booked
-        activeBookings.put("Alice", "DELUXE-101");
-        activeBookings.put("Charlie", "DELUXE-102");
-
-        System.out.println("--- Book My Stay: Use Case 10 (Cancellation & Rollback) ---");
-        System.out.println("Initial Inventory: " + inventory);
-        System.out.println("Active Bookings: " + activeBookings);
-        System.out.println("--------------------------------------------------");
-
-        // 2. Perform Cancellations
-        cancelBooking("Alice", "Deluxe");   // Valid cancellation
-        cancelBooking("Eve", "Standard");    // Invalid: No such guest
-        cancelBooking("Alice", "Deluxe");   // Invalid: Already cancelled
-
-        // 3. Final State Report
-        System.out.println("\n--- Final System State ---");
-        System.out.println("Updated Inventory: " + inventory);
-        System.out.println("Remaining Bookings: " + activeBookings);
-        System.out.println("Rooms available in Rollback Stack: " + releasedRoomIDs);
+    public GuestTask(String name, BookingSystem system, String requestedType) {
+        this.name = name;
+        this.system = system;
+        this.requestedType = requestedType;
     }
 
-    /**
-     * Handles the reversal of booking state
-     */
-    public static void cancelBooking(String guestName, String roomType) {
-        System.out.println("Attempting cancellation for: " + guestName + "...");
+    @Override
+    public void run() {
+        // Simulate a slight delay in request arrival
+        try { Thread.sleep((long) (Math.random() * 100)); } catch (InterruptedException e) {}
+        system.processBooking(name, requestedType);
+    }
+}
 
-        // Step 1: Validation
-        if (!activeBookings.containsKey(guestName)) {
-            System.err.println("ERROR: No active booking found for " + guestName);
-            return;
+// Shared Resource Controller
+class BookingSystem {
+    private Map<String, Integer> inventory = new HashMap<>();
+    private Set<String> assignedRooms = new HashSet<>();
+    private int roomCounter = 101;
+
+    public BookingSystem() {
+        inventory.put("Deluxe", 2); // Only 2 rooms available for many threads
+    }
+
+    // Critical Section: Synchronized ensures thread safety
+    public synchronized void processBooking(String guest, String type) {
+        System.out.println("Thread [" + Thread.currentThread().getName() + "] processing for " + guest);
+
+        Integer count = inventory.get(type);
+        if (count != null && count > 0) {
+            // Simulate processing time within the lock
+            String roomID = type.toUpperCase() + "-" + (roomCounter++);
+
+            // Atomic Update
+            inventory.put(type, count - 1);
+            assignedRooms.add(roomID);
+
+            System.out.println(" >> SUCCESS: " + guest + " secured " + roomID + ". (Remaining: " + (count - 1) + ")");
+        } else {
+            System.out.println(" >> FAILED: No " + type + " rooms left for " + guest);
+        }
+    }
+
+    public void displayFinalState() {
+        System.out.println("\n--- Final System Audit ---");
+        System.out.println("Remaining Inventory: " + inventory);
+        System.out.println("Total Rooms Assigned: " + assignedRooms.size());
+        System.out.println("Assigned IDs: " + assignedRooms);
+    }
+}
+
+public class BookMyStayApp {
+    public static void main(String[] args) {
+        System.out.println("--- Book My Stay: Use Case 11 (Thread Safety Simulation) ---");
+        BookingSystem sharedSystem = new BookingSystem();
+
+        // Simulate 5 guests competing for 2 Deluxe rooms
+        Thread t1 = new Thread(new GuestTask("Alice", sharedSystem, "Deluxe"), "Thread-1");
+        Thread t2 = new Thread(new GuestTask("Bob", sharedSystem, "Deluxe"), "Thread-2");
+        Thread t3 = new Thread(new GuestTask("Charlie", sharedSystem, "Deluxe"), "Thread-3");
+        Thread t4 = new Thread(new GuestTask("Diana", sharedSystem, "Deluxe"), "Thread-4");
+        Thread t5 = new Thread(new GuestTask("Edward", sharedSystem, "Deluxe"), "Thread-5");
+
+        // Fire all requests simultaneously
+        t1.start();
+        t2.start();
+        t3.start();
+        t4.start();
+        t5.start();
+
+        // Wait for all threads to finish
+        try {
+            t1.join(); t2.join(); t3.join(); t4.join(); t5.join();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
         }
 
-        // Step 2: Record Room ID for Rollback (Stack)
-        String roomID = activeBookings.remove(guestName);
-        releasedRoomIDs.push(roomID);
-
-        // Step 3: Inventory Restoration
-        inventory.put(roomType, inventory.getOrDefault(roomType, 0) + 1);
-
-        // Step 4: Consistency check output
-        System.out.println("SUCCESS: " + guestName + " cancelled " + roomID + ".");
-        System.out.println("Inventory for " + roomType + " incremented to " + inventory.get(roomType));
-        System.out.println("--------------------------------------------------");
+        sharedSystem.displayFinalState();
     }
 }
