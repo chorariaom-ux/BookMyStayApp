@@ -1,75 +1,68 @@
 import java.util.*;
 
-// Model class representing a Guest's Reservation
-class Reservation {
-    String guestName;
-    String roomType;
+// Model class for Add-On Services
+class Service {
+    String name;
+    double price;
 
-    public Reservation(String guestName, String roomType) {
-        this.guestName = guestName;
-        this.roomType = roomType;
+    public Service(String name, double price) {
+        this.name = name;
+        this.price = price;
     }
 
     @Override
     public String toString() {
-        return "[" + guestName + " | " + roomType + "]";
+        return name + " ($" + price + ")";
     }
 }
 
 public class BookMyStayApp {
     public static void main(String[] args) {
-        // 1. Setup Data Structures
-        Queue<Reservation> bookingQueue = new LinkedList<>();
-        Map<String, Integer> inventory = new HashMap<>();
-        // Set prevents double-booking by ensuring Room IDs are unique
-        Map<String, Set<String>> allocatedRooms = new HashMap<>();
+        // 1. Data Structures
+        // Maps a Reservation ID to a List of selected services
+        Map<String, List<Service>> addonManager = new HashMap<>();
 
-        // Initialize Inventory
-        inventory.put("Deluxe", 2);
-        inventory.put("Standard", 1);
+        // 2. Define Available Services
+        Service wifi = new Service("High-Speed WiFi", 15.0);
+        Service breakfast = new Service("Buffet Breakfast", 25.0);
+        Service spa = new Service("Spa Treatment", 50.0);
+        Service lateCheckout = new Service("Late Check-out", 20.0);
 
-        // Initialize Allocation Sets for each type
-        allocatedRooms.put("Deluxe", new HashSet<>());
-        allocatedRooms.put("Standard", new HashSet<>());
+        System.out.println("--- Book My Stay: Use Case 7 (Add-On Services) ---");
 
-        // 2. Mocking Incoming Requests from Use Case 5
-        bookingQueue.add(new Reservation("Alice", "Deluxe"));
-        bookingQueue.add(new Reservation("Bob", "Standard"));
-        bookingQueue.add(new Reservation("Charlie", "Deluxe")); // Last Deluxe room
-        bookingQueue.add(new Reservation("Diana", "Deluxe"));  // Should fail (No inventory)
+        // 3. Simulating Guest Selections for Confirmed Reservations
+        // Guest: Alice (Room: DELUXE-101)
+        String aliceResId = "DELUXE-101";
+        addonManager.put(aliceResId, new ArrayList<>());
+        addonManager.get(aliceResId).add(wifi);
+        addonManager.get(aliceResId).add(breakfast);
 
-        System.out.println("--- Book My Stay: Use Case 6 (Allocation Service) ---");
-        System.out.println("Initial Inventory: " + inventory);
-        System.out.println("Processing Queue...\n");
+        // Guest: Bob (Room: STANDARD-102)
+        String bobResId = "STANDARD-102";
+        addonManager.put(bobResId, new ArrayList<>());
+        addonManager.get(bobResId).add(breakfast);
+        addonManager.get(bobResId).add(lateCheckout);
+        addonManager.get(bobResId).add(spa);
 
-        // 3. Processing the Queue (FIFO)
-        int roomCounter = 101;
-        while (!bookingQueue.isEmpty()) {
-            Reservation request = bookingQueue.poll();
-            String type = request.roomType;
+        // 4. Processing and Cost Aggregation
+        displayAddonReport("Alice", aliceResId, addonManager.get(aliceResId));
+        displayAddonReport("Bob", bobResId, addonManager.get(bobResId));
 
-            System.out.print("Processing " + request + ": ");
+        System.out.println("\nStatus: Add-ons processed without affecting core room inventory.");
+    }
 
-            // Check Availability
-            if (inventory.containsKey(type) && inventory.get(type) > 0) {
-                // Generate Unique Room ID
-                String roomID = type.toUpperCase() + "-" + roomCounter++;
+    private static void displayAddonReport(String guest, String resId, List<Service> services) {
+        System.out.println("\nAdd-on Report for " + guest + " (ID: " + resId + "):");
+        double totalExtra = 0;
 
-                // Atomic-like Operation: Update Set and Decrement Inventory
-                allocatedRooms.get(type).add(roomID);
-                inventory.put(type, inventory.get(type) - 1);
-
-                System.out.println("CONFIRMED. Assigned Room: " + roomID);
-            } else {
-                System.out.println("REJECTED. No " + type + " rooms available.");
+        if (services == null || services.isEmpty()) {
+            System.out.println(" - No additional services selected.");
+        } else {
+            for (Service s : services) {
+                System.out.println(" + " + s);
+                totalExtra += s.price;
             }
         }
-
-        // 4. Final System State
-        System.out.println("\n--- Final Allocation Report ---");
-        allocatedRooms.forEach((type, rooms) -> {
-            System.out.println(type + " Rooms Assigned: " + rooms);
-        });
-        System.out.println("Remaining Inventory: " + inventory);
+        System.out.println("Total Additional Charges: $" + totalExtra);
     }
 }
