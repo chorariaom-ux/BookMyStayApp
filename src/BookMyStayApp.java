@@ -1,10 +1,9 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.*;
 
-// Model class representing a Guest's intent to book
+// Model class representing a Guest's Reservation
 class Reservation {
-    private String guestName;
-    private String roomType;
+    String guestName;
+    String roomType;
 
     public Reservation(String guestName, String roomType) {
         this.guestName = guestName;
@@ -13,41 +12,64 @@ class Reservation {
 
     @Override
     public String toString() {
-        return "Reservation{Guest: '" + guestName + "', Room: '" + roomType + "'}";
+        return "[" + guestName + " | " + roomType + "]";
     }
 }
 
 public class BookMyStayApp {
     public static void main(String[] args) {
-        // Initialize the Booking Request Queue using FIFO principle
+        // 1. Setup Data Structures
         Queue<Reservation> bookingQueue = new LinkedList<>();
+        Map<String, Integer> inventory = new HashMap<>();
+        // Set prevents double-booking by ensuring Room IDs are unique
+        Map<String, Set<String>> allocatedRooms = new HashMap<>();
 
-        System.out.println("--- Book My Stay: Phase 5 (Request Intake) ---");
+        // Initialize Inventory
+        inventory.put("Deluxe", 2);
+        inventory.put("Standard", 1);
 
-        // 1. Accepting Booking Requests (Simulating peak demand)
-        System.out.println("Receiving incoming booking requests...");
+        // Initialize Allocation Sets for each type
+        allocatedRooms.put("Deluxe", new HashSet<>());
+        allocatedRooms.put("Standard", new HashSet<>());
 
+        // 2. Mocking Incoming Requests from Use Case 5
         bookingQueue.add(new Reservation("Alice", "Deluxe"));
         bookingQueue.add(new Reservation("Bob", "Standard"));
-        bookingQueue.add(new Reservation("Charlie", "Suite"));
-        bookingQueue.add(new Reservation("Diana", "Deluxe"));
+        bookingQueue.add(new Reservation("Charlie", "Deluxe")); // Last Deluxe room
+        bookingQueue.add(new Reservation("Diana", "Deluxe"));  // Should fail (No inventory)
 
-        // 2. Displaying the Queue State
-        // Note: No inventory is changed yet, we are just ordering the requests.
-        System.out.println("\nCurrent Queue Size: " + bookingQueue.size());
-        System.out.println("Requests waiting for processing (in arrival order):");
+        System.out.println("--- Book My Stay: Use Case 6 (Allocation Service) ---");
+        System.out.println("Initial Inventory: " + inventory);
+        System.out.println("Processing Queue...\n");
 
-        for (Reservation res : bookingQueue) {
-            System.out.println(" >> " + res);
+        // 3. Processing the Queue (FIFO)
+        int roomCounter = 101;
+        while (!bookingQueue.isEmpty()) {
+            Reservation request = bookingQueue.poll();
+            String type = request.roomType;
+
+            System.out.print("Processing " + request + ": ");
+
+            // Check Availability
+            if (inventory.containsKey(type) && inventory.get(type) > 0) {
+                // Generate Unique Room ID
+                String roomID = type.toUpperCase() + "-" + roomCounter++;
+
+                // Atomic-like Operation: Update Set and Decrement Inventory
+                allocatedRooms.get(type).add(roomID);
+                inventory.put(type, inventory.get(type) - 1);
+
+                System.out.println("CONFIRMED. Assigned Room: " + roomID);
+            } else {
+                System.out.println("REJECTED. No " + type + " rooms available.");
+            }
         }
 
-        // 3. Preparing for Allocation (FIFO Demo)
-        System.out.println("\n--- Processing Preview ---");
-        if (!bookingQueue.isEmpty()) {
-            System.out.println("Next request to be processed: " + bookingQueue.peek());
-            System.out.println("Fairness Check: Alice was first to arrive, so Alice is head of queue.");
-        }
-
-        System.out.println("\nStatus: Requests stored successfully. System ready for Use Case 6 (Allocation).");
+        // 4. Final System State
+        System.out.println("\n--- Final Allocation Report ---");
+        allocatedRooms.forEach((type, rooms) -> {
+            System.out.println(type + " Rooms Assigned: " + rooms);
+        });
+        System.out.println("Remaining Inventory: " + inventory);
     }
 }
