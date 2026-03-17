@@ -1,66 +1,65 @@
 import java.util.*;
 
-// Model representing a finalized booking record
-class BookingRecord {
-    String guestName;
-    String roomID;
-    String roomType;
-    double totalCost;
-
-    public BookingRecord(String guestName, String roomID, String roomType, double totalCost) {
-        this.guestName = guestName;
-        this.roomID = roomID;
-        this.roomType = roomType;
-        this.totalCost = totalCost;
-    }
-
-    @Override
-    public String toString() {
-        return String.format("| %-10s | %-12s | %-10s | $%7.2f |",
-                guestName, roomID, roomType, totalCost);
+// Custom Exception for domain-specific errors
+class BookingException extends Exception {
+    public BookingException(String message) {
+        super(message);
     }
 }
 
-public class BookMyStayApp{
+public class UseCase9ErrorHandlingValidation {
+    private static Map<String, Integer> inventory = new HashMap<>();
+
     public static void main(String[] args) {
-        // 1. Data Structure: The History Log (Chronological List)
-        List<BookingRecord> bookingHistory = new ArrayList<>();
+        // Initialize Inventory
+        inventory.put("Deluxe", 1);
+        inventory.put("Standard", 2);
 
-        System.out.println("--- Book My Stay: Use Case 8 (Booking History & Reporting) ---");
+        System.out.println("--- Book My Stay: Use Case 9 (Error Handling & Validation) ---");
+        System.out.println("Current Inventory: " + inventory + "\n");
 
-        // 2. Simulating the movement of confirmed data into history
-        // In a real app, these come from Use Case 6 and 7 after confirmation
-        bookingHistory.add(new BookingRecord("Alice", "DELUXE-101", "Deluxe", 190.00));
-        bookingHistory.add(new BookingRecord("Bob", "STANDARD-102", "Standard", 110.00));
-        bookingHistory.add(new BookingRecord("Charlie", "DELUXE-103", "Deluxe", 150.00));
+        // Test Cases: Mix of valid and invalid requests
+        processRequest("Alice", "Deluxe");   // Valid
+        processRequest("Bob", "Penthouse");  // Invalid: Non-existent room type
+        processRequest("Charlie", "Deluxe"); // Invalid: Out of stock (Fail-Fast)
+        processRequest("", "Standard");      // Invalid: Missing guest name
 
-        // 3. Generating the Administrative Report
-        generateReport(bookingHistory);
-
-        System.out.println("\nStatus: Audit trail maintained. System ready for long-term persistence logic.");
+        System.out.println("\nFinal Inventory State: " + inventory);
+        System.out.println("System Status: Stable and running.");
     }
 
-    private static void generateReport(List<BookingRecord> history) {
-        System.out.println("\n================= ADMINISTRATIVE BOOKING REPORT =================");
-        System.out.println("| Guest Name | Room ID      | Room Type  | Total Cost |");
-        System.out.println("---------------------------------------------------------------");
+    /**
+     * Core processing method with Guard Clauses and Validation
+     */
+    public static void processRequest(String guestName, String roomType) {
+        try {
+            System.out.println("Attempting booking for: " + (guestName.isEmpty() ? "Unknown" : guestName) + "...");
 
-        double revenue = 0;
-        int deluxeCount = 0;
-        int standardCount = 0;
+            // 1. Validate Input (Guard Clause)
+            if (guestName == null || guestName.trim().isEmpty()) {
+                throw new BookingException("Validation Failed: Guest name cannot be empty.");
+            }
 
-        for (BookingRecord record : history) {
-            System.out.println(record);
-            revenue += record.totalCost;
+            // 2. Validate Room Type Existence
+            if (!inventory.containsKey(roomType)) {
+                throw new BookingException("Validation Failed: Room type '" + roomType + "' does not exist.");
+            }
 
-            if (record.roomType.equalsIgnoreCase("Deluxe")) deluxeCount++;
-            else if (record.roomType.equalsIgnoreCase("Standard")) standardCount++;
+            // 3. Validate Inventory Availability (Guarding State)
+            if (inventory.get(roomType) <= 0) {
+                throw new BookingException("Availability Failed: No " + roomType + " rooms left in stock.");
+            }
+
+            // 4. Update State only if all validations pass
+            inventory.put(roomType, inventory.get(roomType) - 1);
+            System.out.println("SUCCESS: Room allocated to " + guestName + ".");
+
+        } catch (BookingException e) {
+            // 5. Graceful Failure Handling
+            System.err.println("ERROR: " + e.getMessage());
+        } catch (Exception e) {
+            System.err.println("CRITICAL ERROR: An unexpected system failure occurred.");
         }
-
-        System.out.println("---------------------------------------------------------------");
-        System.out.println("Total Bookings: " + history.size());
-        System.out.println("Room Breakdown: Deluxe (" + deluxeCount + "), Standard (" + standardCount + ")");
-        System.out.printf("Total Revenue Generated: $%.2f\n", revenue);
-        System.out.println("===============================================================");
+        System.out.println("--------------------------------------------------");
     }
 }
