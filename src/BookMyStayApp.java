@@ -1,88 +1,86 @@
+import java.io.*;
 import java.util.*;
 
-// Model class for a Thread-based Guest
-class GuestTask implements Runnable {
-    private String name;
-    private BookingSystem system;
-    private String requestedType;
+// Model must implement Serializable to be saved to a file
+class BookingRecord implements Serializable {
+    private static final long serialVersionUID = 1L;
+    String guestName;
+    String roomType;
 
-    public GuestTask(String name, BookingSystem system, String requestedType) {
-        this.name = name;
-        this.system = system;
-        this.requestedType = requestedType;
+    public BookingRecord(String guestName, String roomType) {
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 
     @Override
-    public void run() {
-        // Simulate a slight delay in request arrival
-        try { Thread.sleep((long) (Math.random() * 100)); } catch (InterruptedException e) {}
-        system.processBooking(name, requestedType);
+    public String toString() {
+        return guestName + " (" + roomType + ")";
     }
 }
 
-// Shared Resource Controller
-class BookingSystem {
-    private Map<String, Integer> inventory = new HashMap<>();
-    private Set<String> assignedRooms = new HashSet<>();
-    private int roomCounter = 101;
+public class BookMyStayApp{
+    private static final String STORAGE_FILE = "hotel_state.dat";
 
-    public BookingSystem() {
-        inventory.put("Deluxe", 2); // Only 2 rooms available for many threads
-    }
+    // System State
+    private static Map<String, Integer> inventory = new HashMap<>();
+    private static List<BookingRecord> history = new ArrayList<>();
 
-    // Critical Section: Synchronized ensures thread safety
-    public synchronized void processBooking(String guest, String type) {
-        System.out.println("Thread [" + Thread.currentThread().getName() + "] processing for " + guest);
-
-        Integer count = inventory.get(type);
-        if (count != null && count > 0) {
-            // Simulate processing time within the lock
-            String roomID = type.toUpperCase() + "-" + (roomCounter++);
-
-            // Atomic Update
-            inventory.put(type, count - 1);
-            assignedRooms.add(roomID);
-
-            System.out.println(" >> SUCCESS: " + guest + " secured " + roomID + ". (Remaining: " + (count - 1) + ")");
-        } else {
-            System.out.println(" >> FAILED: No " + type + " rooms left for " + guest);
-        }
-    }
-
-    public void displayFinalState() {
-        System.out.println("\n--- Final System Audit ---");
-        System.out.println("Remaining Inventory: " + inventory);
-        System.out.println("Total Rooms Assigned: " + assignedRooms.size());
-        System.out.println("Assigned IDs: " + assignedRooms);
-    }
-}
-
-public class BookMyStayApp {
     public static void main(String[] args) {
-        System.out.println("--- Book My Stay: Use Case 11 (Thread Safety Simulation) ---");
-        BookingSystem sharedSystem = new BookingSystem();
+        System.out.println("--- Book My Stay: Use Case 12 (Data Persistence) ---");
 
-        // Simulate 5 guests competing for 2 Deluxe rooms
-        Thread t1 = new Thread(new GuestTask("Alice", sharedSystem, "Deluxe"), "Thread-1");
-        Thread t2 = new Thread(new GuestTask("Bob", sharedSystem, "Deluxe"), "Thread-2");
-        Thread t3 = new Thread(new GuestTask("Charlie", sharedSystem, "Deluxe"), "Thread-3");
-        Thread t4 = new Thread(new GuestTask("Diana", sharedSystem, "Deluxe"), "Thread-4");
-        Thread t5 = new Thread(new GuestTask("Edward", sharedSystem, "Deluxe"), "Thread-5");
+        // 1. System Startup: Try to recover state
+        loadState();
 
-        // Fire all requests simultaneously
-        t1.start();
-        t2.start();
-        t3.start();
-        t4.start();
-        t5.start();
+        // 2. Simulate Business Activity if the system is empty
+        if (history.isEmpty()) {
+            System.out.println("No previous state found. Initializing new data...");
+            inventory.put("Deluxe", 5);
+            inventory.put("Standard", 10);
 
-        // Wait for all threads to finish
-        try {
-            t1.join(); t2.join(); t3.join(); t4.join(); t5.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+            // Add a test booking
+            history.add(new BookingRecord("Alice", "Deluxe"));
+            inventory.put("Deluxe", inventory.get("Deluxe") - 1);
+            System.out.println("New booking recorded for Alice.");
+        } else {
+            System.out.println("Continuing from recovered state.");
         }
 
-        sharedSystem.displayFinalState();
+        // Display current state
+        System.out.println("Current Inventory: " + inventory);
+        System.out.println("Current History: " + history);
+
+        // 3. System Shutdown: Save state
+        saveState();
+
+        System.out.println("\nHint: Run the program again to see the data persist!");
+    }
+
+    // Convert Objects to File (Serialization)
+    private static void saveState() {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(STORAGE_FILE))) {
+            oos.writeObject(inventory);
+            oos.writeObject(history);
+            System.out.println("\nSUCCESS: System state serialized to " + STORAGE_FILE);
+        } catch (IOException e) {
+            System.err.println("ERROR: Could not save state: " + e.getMessage());
+        }
+    }
+
+    // Restore Objects from File (Deserialization)
+    @SuppressWarnings("unchecked")
+    private static void loadState() {
+        File file = new File(STORAGE_FILE);
+        if (!file.exists()) {
+            System.out.println("Startup: No persistence file found. Starting fresh.");
+            return;
+        }
+
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(STORAGE_FILE))) {
+            inventory = (Map<String, Integer>) ois.readObject();
+            history = (List<BookingRecord>) ois.readObject();
+            System.out.println("SUCCESS: System state recovered from " + STORAGE_FILE);
+        } catch (IOException | ClassNotFoundException e) {
+            System.err.println("WARNING: Persistence file corrupted or incompatible. Starting fresh.");
+        }
     }
 }
